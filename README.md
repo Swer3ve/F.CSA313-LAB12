@@ -187,7 +187,7 @@ Shortest counterexample:            none
 | 06f7c1f | D1: regression test (red) + `results/mvn-test-regression-red.txt` |
 | c52bd8c | D2: fix `turnCrank` (counterexample: initial=1, [insertCoin, turnCrank]) + `results/checker-clean.txt`, `results/mvn-test-final.txt` |
 
-`src/main` зөвхөн D2-т өөрчлөгдсөн: `git diff Starter HEAD -- src/main` нь `GumballMachine.java`-д 1 мөр нэмж, 1 мөр хассаныг харуулна.
+`src/main` зөвхөн D2-т өөрчлөгдсөн: `git diff Starter HEAD -- src/main` нь зөвхөн `GumballMachine.java`-ийн `turnCrank()` методод өөрчлөлт орсныг харуулна (`2 insertions(+), 2 deletions(-)`: `hasCoin = false;`-ийг зөөсөн 1+1 мөр, мөн засварын үед методын толгой мөрөнд санамсаргүй орсон догол 1+1 мөр).
 
 ## Дүгнэлт
 
