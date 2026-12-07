@@ -108,3 +108,87 @@ Shortest counterexample:            initial=1, sequence=[insertCoin, turnCrank],
 **Хамгийн богино сөрөг жишээ:** эхний бохь = 1, `insertCoin → turnCrank`. Сүүлийн бохь гарсны дараа машин `SOLD_OUT` төлөвт шилжсэн ч `hasCoin = true` хэвээр үлдсэн тул I3 (`hasCoin <=> state == READY`) зөрчигдсөн.
 
 **Хэсэг B яагаад алдсан бэ.** `ready_turnCrank_lastOne_goesSoldOut` тест яг энэ дарааллыг (`ready(1)` + `turnCrank`) гүйцэтгэдэг. Гэхдээ зөвхөн төлөв (`SOLD_OUT`), буцаах утга, үлдэгдэл, `dispensed`-ийг assert хийдэг бөгөөд `hasCoin`-ийг шалгадаггүй. Шилжилтийн хамралт нь "энэ шилжилтийг гүйцэтгэсэн" гэдгийг л баталдаг. Assert хийгээгүй талбарт үлдсэн буруу утгыг барихгүй. Харин checker нь тест бичигчийн санасан assert-аас хамааралгүйгээр бүх дарааллын төгсгөлд нийт инвариантыг шалгадаг тул алдааг олсон.
+
+## Хэсэг D: Алдааг засах ба дахин баталгаажуулах
+
+### Алдааны шалтгаан
+
+Сөрөг жишээнд машин `SOLD_OUT` төлөвт `hasCoin = true` хэвээр үлдсэн. `turnCrank()` нь зоосыг зөвхөн `gumballs > 0` (→ IDLE) салаанд `hasCoin = false` болгодог, харин сүүлийн бохь гарч `SOLD_OUT` болох салаанд энэ талбарыг "мартсан" байна. Зоос аль ч салаанд зарцуулагддаг тул `hasCoin`-ийг салаа сонгохоос өмнө цэвэрлэх нь зөв засвар.
+
+### D1: Регресс тест (засварын өмнө УЛААН)
+
+Сөрөг жишээг `GumballMachineTest`-д энгийн JUnit тест болгон нэмсэн:
+
+```java
+@Test
+void regression_lastGumball_coinNotKeptInSoldOut() {
+    GumballMachine m = new GumballMachine(1);
+    assertTrue(m.insertCoin());
+    assertTrue(m.turnCrank());
+    assertEquals(SOLD_OUT, m.getState());
+    assertFalse(m.hasCoin(), "I3: hasCoin must be false when state is SOLD_OUT");
+}
+```
+
+`results/mvn-test-regression-red.txt`:
+
+```
+[ERROR]   GumballMachineTest.regression_lastGumball_coinNotKeptInSoldOut:172 I3: hasCoin must be false when state is SOLD_OUT ==> expected: <false> but was: <true>
+[ERROR] Tests run: 17, Failures: 1, Errors: 0, Skipped: 0
+[ERROR] BUILD FAILURE
+```
+
+### D2: Засвар
+
+```diff
+@@ public boolean turnCrank() {
+         if (state != State.READY) return false;
+         gumballs--;
+         dispensed++;
++        hasCoin = false;   // зоос зарцуулагдсан: SOLD_OUT болсон ч I3 хадгалагдана
+         if (gumballs > 0) {
+-            hasCoin = false;
+             state = State.IDLE;
+         } else {
+             state = State.SOLD_OUT;
+```
+
+Засварын дараа checker (`results/checker-clean.txt`):
+
+```
+=== Bounded model checker (depth 0..5, initial 0/1/3) ===
+Checked sequences (total):          4095
+Checked sequences (non-empty):      4092
+Violating sequences:                0
+Shortest counterexample:            none
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+```
+
+Бүх тест (`results/mvn-test-final.txt`), регресс тест ногоон болсон:
+
+```
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+```
+
+(`GumballMachineTest` 17 + `ExplorerTest` 1 = 18.)
+
+**"Гүн 5-д зөрчилгүй" нь баталгаа мөн үү?** Үгүй. Энэ нь зөвхөн шалгасан хүрээнд л баталгаа: 4 event (`refill`-ийг зөвхөн `n = 2`-оор), 3 эхлэл (0, 1, 3), 5 хүртэл урттай дарааллууд. Илүү урт дараалал, өөр `refill(n)` утга, их тооны бохь, эсвэл олон урсгалын зэрэгцээ дуудлагаас үүдэх алдааг энэ checker харахгүй. Энэ машины төлөвийн орон зай бага тул гүн 5 практикт хангалттай байх магадлалтай ч, "алдаагүй" гэдгийг батлахын тулд бүх хүрэх боломжтой төлөвийг бүрэн хайх, эсвэл индукцаар батлах шаардлагатай.
+
+## Commit-ууд
+
+| Commit | Агуулга |
+|---|---|
+| ec82ce5 | Starter (tag: `Starter`) |
+| cef08dd | A: Mermaid FSM diagram |
+| c1048bd | B: transition tests (16 green) + `results/mvn-test-B.txt` |
+| 26e2e23 | C: bounded model checker + `results/checker-bug.txt` |
+| 06f7c1f | D1: regression test (red) + `results/mvn-test-regression-red.txt` |
+| c52bd8c | D2: fix `turnCrank` (counterexample: initial=1, [insertCoin, turnCrank]) + `results/checker-clean.txt`, `results/mvn-test-final.txt` |
+
+`src/main` зөвхөн D2-т өөрчлөгдсөн: `git diff Starter HEAD -- src/main` нь `GumballMachine.java`-д 1 мөр нэмж, 1 мөр хассаныг харуулна.
+
+## Дүгнэлт
+
+**Загвараас тест гаргах vs инвариант шалгах.** Mermaid загвараас гаргасан 16 тест нь шилжилт бүрийг (100% шилжилтийн хамралт) нэг удаа гүйцэтгэж, спецификацитай нийцэж байгааг тодорхой, уншихад хялбар хэлбэрээр баталсан бөгөөд алдаа гарвал аль шилжилт эвдэрснийг шууд заадаг. Гэвч тест бүр зөвхөн бичигчийн санасан assert-ыг шалгадаг тул `hasCoin` талбарыг шалгаагүйгээс болж бүгд ногоон гарч, суулгасан алдааг алдсан. Инвариант шалгах (bounded model checker) нь "юуг assert хийх вэ" гэдгийг дараалал бүрээр биш, нэг удаа I1–I3 хэлбэрээр тодорхойлж, 4095 дарааллыг автоматаар шалгаад 196 зөрчил, хамгийн богино 2 алхамтай сөрөг жишээг олсон. Тиймээс загварын тест нь "зөв зан төлөвийн жишээ"-г, инвариант шалгалт нь "хэзээ ч болж болохгүй зүйл"-ийг хамгаалдаг, хоёулаа хэрэгтэй. Checker-ийн олсон сөрөг жишээг регресс тест болгосноор алдаа дахин гарвал энгийн unit тест шууд барина. TLA+ шиг багаж энэ лабын Хэсэг C-г "том" болгодог: төлөв, шилжилт, инвариантыг албан ёсны спецификацид бичээд TLC model checker нь гүн, эхлэлийн утгыг гараар сонгохгүйгээр хүрэх боломжтой БҮХ төлөвийг давхардалгүй хайж, сөрөг жишээг алхам алхмаар гаргадаг. Мөн зэрэгцээ (олон хэрэглэгч нэг машин) дуудлага, liveness шинж чанар (жишээ нь "зоос хийсэн бол эцэст нь бохь эсвэл зоосоо авна")-ыг шалгах боломжтой бөгөөд манай 30 мөрийн checker үүнийг хийж чадахгүй.
