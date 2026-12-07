@@ -161,4 +161,14 @@ class GumballMachineTest {
         assertEquals(IDLE, m.getState());
         assertEquals(3, m.getGumballs());
     }
+        // --- Регресс: ExplorerTest-ийн сөрөг жишээ (initial=1, [insertCoin, turnCrank]) ---
+
+    @Test
+    void regression_lastGumball_coinNotKeptInSoldOut() {
+        GumballMachine m = new GumballMachine(1);
+        assertTrue(m.insertCoin());
+        assertTrue(m.turnCrank());
+        assertEquals(SOLD_OUT, m.getState());
+        assertFalse(m.hasCoin(), "I3: hasCoin must be false when state is SOLD_OUT");
+    }
 }
