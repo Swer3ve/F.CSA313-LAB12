@@ -52,3 +52,37 @@ stateDiagram-v2
 ```
 
 Нийт 13 шилжилт (IDLE 4, READY 5, SOLD_OUT 4) + эхлэлийн 2. `refill(n)` [n <= 0] нь дурын төлөвт `false` буцааж, юу ч өөрчлөхгүй.
+
+## Хэсэг B: Шилжилтийн 100% хамралттай тестүүд
+
+Тест бүр: тухайн төлөвт хүргэх богино бэлтгэл (`new GumballMachine(n)`, `ready(n)`, `soldOut()`) + нэг event + assert (очих төлөв, буцаах утга, үлдэгдэл, dispensed). Тестүүд `src/test/java/mn/edu/must/sqat/GumballMachineTest.java`-д байна.
+
+| № | Эх төлөв | Event | Guard | Очих төлөв | Тестийн нэр |
+|---|---|---|---|---|---|
+| S1 | [*] | new GumballMachine(n) | n > 0 | IDLE | `init_positive_goesIdle` |
+| S2 | [*] | new GumballMachine(n) | n == 0 | SOLD_OUT | `init_zero_goesSoldOut` |
+| 1 | IDLE | insertCoin | — | READY | `idle_insertCoin_goesReady` |
+| 2 | IDLE | ejectCoin | — | IDLE | `idle_ejectCoin_ignored` |
+| 3 | IDLE | turnCrank | — | IDLE | `idle_turnCrank_ignored` |
+| 4 | IDLE | refill(n) | n > 0 | IDLE | `idle_refill_staysIdle` |
+| 5 | READY | insertCoin | — | READY | `ready_insertCoin_ignored` |
+| 6 | READY | ejectCoin | — | IDLE | `ready_ejectCoin_goesIdle` |
+| 7 | READY | turnCrank | gumballs > 1 | IDLE | `ready_turnCrank_moreThanOne_goesIdle` |
+| 8 | READY | turnCrank | gumballs == 1 | SOLD_OUT | `ready_turnCrank_lastOne_goesSoldOut` |
+| 9 | READY | refill(n) | n > 0 | READY | `ready_refill_staysReady` |
+| 10 | SOLD_OUT | insertCoin | — | SOLD_OUT | `soldOut_insertCoin_rejected` |
+| 11 | SOLD_OUT | ejectCoin | — | SOLD_OUT | `soldOut_ejectCoin_ignored` |
+| 12 | SOLD_OUT | turnCrank | — | SOLD_OUT | `soldOut_turnCrank_ignored` |
+| 13 | SOLD_OUT | refill(n) | n > 0 | IDLE | `soldOut_refill_goesIdle` |
+| — | дурын | refill(n) | n <= 0 | өөрчлөлтгүй | `any_refillNonPositive_ignored` |
+
+Үр дүн (`results/mvn-test-B.txt`):
+
+```
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+```
+
+13 шилжилт + эхлэлийн 2 + `refill(n <= 0)` = 16 тест, бүгд ногоон.
+
+**Юу баталсан, юу баталж чадахгүй вэ.** Тестүүд нь шилжилт бүрийг ядаж нэг удаа гүйцэтгэж, тухайн нэг алхамын дараах төлөв, буцаах утга, үлдэгдэл спецификацитай таарч байгааг баталсан (шилжилтийн 100% хамралт). Гэхдээ тест бүр зөвхөн нэг шилжилтийг, assert хийсэн талбаруудаар нь шалгадаг. Assert хийгээгүй талбар (жишээ нь `hasCoin`) буруу утгатай үлдэх, эсвэл хэд хэдэн шилжилт дараалсны дараа л илрэх алдааг эдгээр тест барьж чадахгүй. Тиймээс бүх тест ногоон байгаа нь "машин бүх дараалал дээр зөв ажиллана" гэсэн баталгаа биш.
