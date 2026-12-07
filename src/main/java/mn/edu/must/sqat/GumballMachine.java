@@ -56,12 +56,12 @@ public class GumballMachine {
         return false;
     }
 
-    public boolean turnCrank() {
+        public boolean turnCrank() {
         if (state != State.READY) return false;
         gumballs--;
         dispensed++;
+        hasCoin = false;   // зоос зарцуулагдсан: SOLD_OUT болсон ч I3 хадгалагдана
         if (gumballs > 0) {
-            hasCoin = false;
             state = State.IDLE;
         } else {
             state = State.SOLD_OUT;
